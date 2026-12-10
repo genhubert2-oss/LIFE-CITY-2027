@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createHouseInterior } from './houses.js';
 import { createHouseInteractionSystem } from './interactions.js';
+import { createRealisticMaterials } from './realism.js';
 
 // ==========================================
 // LIFE CITY 2027 - EXPANDED CITY
@@ -30,7 +31,8 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 1.05;
+renderer.physicallyCorrectLights = true;
 renderer.domElement.style.touchAction = 'none';
 
 root.appendChild(renderer.domElement);
@@ -39,9 +41,9 @@ root.appendChild(renderer.domElement);
 // LIGHTING
 // ==========================================
 
-scene.add(new THREE.HemisphereLight(0xdceaff, 0x55515a, 2));
+scene.add(new THREE.HemisphereLight(0xdceaff, 0x4c493f, 1.45));
 
-const sun = new THREE.DirectionalLight(0xffe4bd, 3);
+const sun = new THREE.DirectionalLight(0xffedcf, 2.4);
 sun.position.set(-60, 100, 50);
 sun.castShadow = true;
 sun.shadow.mapSize.set(1536, 1536);
@@ -61,8 +63,9 @@ function mat(color, roughness = 0.8, metalness = 0) {
     });
 }
 
-const asphalt = mat(0x30343a);
-const pavement = mat(0xb7b9b9);
+const realistic = createRealisticMaterials();
+const asphalt = realistic.asphalt;
+const pavement = realistic.concrete;
 const concrete = mat(0x777d82);
 const white = mat(0xe9e9e5);
 const glass = mat(0x527083, 0.25, 0.3);
@@ -101,7 +104,7 @@ function road(w, d, x, z, material = asphalt, y = 0.02) {
 }
 
 // Ground
-road(500, 500, 0, 0, mat(0x66766d), -0.08);
+road(500, 500, 0, 0, realistic.grass, -0.08);
 
 // ==========================================
 // MAIN ROADS
@@ -147,7 +150,7 @@ function createBuilding(x, z, w, d, h, index = 0) {
 
     const body = box(
         w, h, d,
-        mat(buildingColors[index % buildingColors.length]),
+        new THREE.MeshStandardMaterial({ map: realistic.facade.map, color: buildingColors[index % buildingColors.length], roughness: 0.9 }),
         0, h / 2, 0,
         group
     );
