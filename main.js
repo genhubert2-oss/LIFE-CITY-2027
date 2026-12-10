@@ -17,7 +17,7 @@ scene.background = new THREE.Color(0x9aafc0);
 scene.fog = new THREE.Fog(0x9aafc0, 85, 260);
 
 const camera = new THREE.PerspectiveCamera(
-    65,
+    70,
     innerWidth / innerHeight,
     0.1,
     500
@@ -134,39 +134,32 @@ function addRoad(w, d, x, z, surface = asphalt, y = 0.02) {
     return road;
 }
 
-// Main asphalt streets
 addRoad(180, 20, 0, 0);
 addRoad(20, 180, 0, 0);
 
-// Concrete sidewalks on both sides of each street
 for (const side of [-1, 1]) {
     addRoad(180, 5, 0, side * 12.5, pavement, 0.035);
     addRoad(5, 180, side * 12.5, 0, pavement, 0.035);
 
-    // Raised curb edges
     addBox(180, 0.16, 0.22, concrete, 0, 0.10, side * 10.05);
     addBox(0.22, 0.16, 180, concrete, side * 10.05, 0.10, 0);
 }
 
-// Dashed centre lane markings
 for (let i = -82; i <= 82; i += 12) {
     addBox(5.5, 0.025, 0.16, white, i, 0.065, 0);
     addBox(0.16, 0.025, 5.5, white, 0, 0.065, i);
 }
 
-// Outer road edge lines
 for (const side of [-1, 1]) {
     addBox(180, 0.025, 0.12, white, 0, 0.065, side * 8.9);
     addBox(0.12, 0.025, 180, white, side * 8.9, 0.065, 0);
 }
 
-// Crosswalks at the central junction
 for (let i = -8; i <= 8; i += 2) {
     addBox(1.1, 0.035, 7, white, i, 0.07, 11);
     addBox(7, 0.035, 1.1, white, 11, 0.07, i);
 }
 
-// Small pavement expansion pads at the junction corners
 for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
         addBox(5, 0.10, 5, pavement, sx * 13, 0.07, sz * 13);
@@ -203,7 +196,6 @@ function createBuilding(x, z, width, depth, height, index) {
     const floors = Math.floor(height / 3.2);
     const columns = Math.max(2, Math.floor(width / 3));
 
-    // Front and back windows
     for (let floor = 0; floor < floors; floor++) {
         for (let col = 0; col < columns; col++) {
             const windowGeometry = new THREE.BoxGeometry(
@@ -227,12 +219,10 @@ function createBuilding(x, z, width, depth, height, index) {
 
             const back = front.clone();
             back.position.z = -depth / 2 - 0.05;
-
             building.add(back);
         }
     }
 
-    // Side windows
     for (let floor = 0; floor < floors; floor++) {
         for (let col = 0; col < Math.floor(depth / 3); col++) {
             const sideWindow = new THREE.Mesh(
@@ -250,12 +240,10 @@ function createBuilding(x, z, width, depth, height, index) {
 
             const opposite = sideWindow.clone();
             opposite.position.x = -width / 2 - 0.05;
-
             building.add(opposite);
         }
     }
 
-    // Ground floor entrance
     const entrance = new THREE.Mesh(
         new THREE.BoxGeometry(2, 2.6, 0.12),
         darkGlass
@@ -264,7 +252,6 @@ function createBuilding(x, z, width, depth, height, index) {
     entrance.position.set(0, 1.35, depth / 2 + 0.08);
     building.add(entrance);
 
-    // Architectural details
     const trimMaterial = material(0x424b53, 0.65, 0.15);
 
     const roofTrim = new THREE.Mesh(
@@ -291,7 +278,6 @@ function createBuilding(x, z, width, depth, height, index) {
     canopy.position.set(0, 2.85, depth / 2 + 0.48);
     building.add(canopy);
 
-    // Vertical facade details
     for (const side of [-1, 1]) {
         const fin = new THREE.Mesh(
             new THREE.BoxGeometry(0.16, Math.max(3, height - 1), 0.22),
@@ -311,7 +297,6 @@ function createBuilding(x, z, width, depth, height, index) {
     scene.add(building);
 }
 
-// City blocks
 const blocks = [
     [-24, -24, 16, 16, 30],
     [-47, -25, 17, 17, 40],
@@ -335,24 +320,10 @@ for (let i = -65; i <= 65; i += 22) {
     for (const side of [-1, 1]) {
         const x = side * 15;
 
-        addBox(
-            0.18, 5.5, 0.18,
-            concrete,
-            x, 2.75, i
-        );
+        addBox(0.18, 5.5, 0.18, concrete, x, 2.75, i);
+        addBox(1.5, 0.15, 0.15, concrete, x + 0.65, 5.25, i);
 
-        addBox(
-            1.5, 0.15, 0.15,
-            concrete,
-            x + 0.65, 5.25, i
-        );
-
-        const lamp = new THREE.PointLight(
-            0xffe4bd,
-            0.15,
-            9
-        );
-
+        const lamp = new THREE.PointLight(0xffe4bd, 0.15, 9);
         lamp.position.set(x + 1.2, 5, i);
         scene.add(lamp);
     }
@@ -375,7 +346,6 @@ function createTree(x, z) {
 
     trunk.position.y = 1.25;
     trunk.castShadow = true;
-
     tree.add(trunk);
 
     const leaves = new THREE.Mesh(
@@ -385,11 +355,9 @@ function createTree(x, z) {
 
     leaves.position.y = 3;
     leaves.castShadow = true;
-
     tree.add(leaves);
 
     tree.position.set(x, 0, z);
-
     scene.add(tree);
 }
 
@@ -436,7 +404,6 @@ function createBench(x, z, rotation = 0) {
 
     bench.position.set(x, 0, z);
     bench.rotation.y = rotation;
-
     scene.add(bench);
 }
 
@@ -445,7 +412,6 @@ createBench(14.1, 22, -Math.PI / 2);
 createBench(-22, 14.1, 0);
 createBench(22, -14.1, Math.PI);
 
-// Waste bins
 const binMaterial = material(0x344b50, 0.55, 0.25);
 
 function createBin(x, z) {
@@ -512,7 +478,6 @@ function createTrafficSignal(x, z, rotation = 0) {
 
     signal.position.set(x, 0, z);
     signal.rotation.y = rotation;
-
     scene.add(signal);
 }
 
@@ -752,9 +717,7 @@ function updateJoystick(event) {
 
 joystick.addEventListener('pointerdown', event => {
     joyPointer = event.pointerId;
-
     joystick.setPointerCapture(event.pointerId);
-
     updateJoystick(event);
 });
 
@@ -768,7 +731,6 @@ function releaseJoystick() {
     joyPointer = null;
     moveX = 0;
     moveY = 0;
-
     stick.style.transform = 'translate(0px, 0px)';
 }
 
@@ -897,17 +859,17 @@ function animate() {
         }
     }
 
-    // Camera follows player
+    // Wider third-person camera
     const target = new THREE.Vector3(
         player.position.x,
-        player.position.y + 1.55,
+        player.position.y + 1.0,
         player.position.z
     );
 
     const offset = new THREE.Vector3(
-        Math.sin(yaw) * 7,
-        4.2,
-        Math.cos(yaw) * 7
+        Math.sin(yaw) * 10,
+        5.5,
+        Math.cos(yaw) * 10
     );
 
     camera.position.lerp(
