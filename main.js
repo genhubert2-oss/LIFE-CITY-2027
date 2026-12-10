@@ -17,7 +17,7 @@ scene.background = new THREE.Color(0x9aafc0);
 scene.fog = new THREE.Fog(0x9aafc0, 85, 260);
 
 const camera = new THREE.PerspectiveCamera(
-    65,
+    68,
     innerWidth / innerHeight,
     0.1,
     500
@@ -658,21 +658,27 @@ function animate() {
         }
     }
 
-    // Camera follows player
+    // Camera follows player — pulled farther back so the full character
+    // remains visible on phone screens.
     const target = new THREE.Vector3(
         player.position.x,
-        player.position.y + 1.55,
+        player.position.y + 1.35,
         player.position.z
     );
 
+    const cameraDistance = 9.5;
+    const cameraHeight = 4.8;
+
     const offset = new THREE.Vector3(
-        Math.sin(yaw) * 7,
-        4.2,
-        Math.cos(yaw) * 7
+        Math.sin(yaw) * cameraDistance,
+        cameraHeight,
+        Math.cos(yaw) * cameraDistance
     );
 
+    const desiredCameraPosition = target.clone().add(offset);
+
     camera.position.lerp(
-        target.clone().add(offset),
+        desiredCameraPosition,
         1 - Math.pow(0.001, dt)
     );
 
