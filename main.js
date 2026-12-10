@@ -1,149 +1,714 @@
 import * as THREE from 'three';
 
-const root = document.querySelector('#game-root');
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9bb8ce);
-scene.fog = new THREE.Fog(0x9bb8ce, 65, 230);
+// ======================================
+// LIFE CITY 2027
+// Improved 3D Foundation
+// ======================================
 
-const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 500);
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
+const root = document.querySelector('#game-root');
+
+if (!root) {
+    throw new Error('Game root not found.');
+}
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9aafc0);
+scene.fog = new THREE.Fog(0x9aafc0, 85, 260);
+
+const camera = new THREE.PerspectiveCamera(
+    65,
+    innerWidth / innerHeight,
+    0.1,
+    500
+);
+
+const renderer = new THREE.WebGLRenderer({
+    antialias: true,
+    powerPreference: 'high-performance'
+});
+
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+
+renderer.domElement.style.touchAction = 'none';
 root.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xdcecff, 0x59616b, 2.0));
-const sun = new THREE.DirectionalLight(0xffedcf, 2.2);
-sun.position.set(-35, 55, 25);
+// ======================================
+// LIGHTING
+// ======================================
+
+scene.add(
+    new THREE.HemisphereLight(
+        0xdceaff,
+        0x55515a,
+        2
+    )
+);
+
+const sun = new THREE.DirectionalLight(0xffe4bd, 3);
+
+sun.position.set(-35, 65, 30);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.mapSize.set(1536, 1536);
+
+sun.shadow.camera.left = -90;
+sun.shadow.camera.right = 90;
+sun.shadow.camera.top = 90;
+sun.shadow.camera.bottom = -90;
+
 scene.add(sun);
 
-const mat = (color, roughness=0.88) => new THREE.MeshStandardMaterial({ color, roughness });
-const asphalt = mat(0x303943), sidewalk = mat(0xb9bdc0), concrete = mat(0x89939a);
-const road = new THREE.Mesh(new THREE.PlaneGeometry(150, 18), asphalt);
-road.rotation.x = -Math.PI/2; road.position.y = 0.02; road.receiveShadow = true; scene.add(road);
-const crossRoad = new THREE.Mesh(new THREE.PlaneGeometry(18, 150), asphalt);
-crossRoad.rotation.x = -Math.PI/2; crossRoad.position.y = 0.021; crossRoad.receiveShadow = true; scene.add(crossRoad);
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(260,260), mat(0x66756d));
-ground.rotation.x = -Math.PI/2; ground.position.y = -0.04; ground.receiveShadow = true; scene.add(ground);
+// ======================================
+// MATERIALS
+// ======================================
 
-function box(w,h,d, material,x,y,z, cast=true) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), material);
-  m.position.set(x,y,z); m.castShadow = cast; m.receiveShadow = true; scene.add(m); return m;
-}
-// Sidewalks and lane markings
-for (const s of [-1,1]) {
-  const walkA = new THREE.Mesh(new THREE.PlaneGeometry(150, 5), sidewalk);
-  walkA.rotation.x=-Math.PI/2; walkA.position.set(0,0.04,s*11.5); scene.add(walkA);
-  const walkB = new THREE.Mesh(new THREE.PlaneGeometry(5,150), sidewalk);
-  walkB.rotation.x=-Math.PI/2; walkB.position.set(s*11.5,0.041,0); scene.add(walkB);
-}
-for (let i=-65;i<=65;i+=8) {
-  const dash = new THREE.Mesh(new THREE.BoxGeometry(3.2,0.025,0.16), mat(0xe6e8e8));
-  dash.position.set(i,0.06,0); scene.add(dash);
-  const dash2 = new THREE.Mesh(new THREE.BoxGeometry(0.16,0.025,3.2), mat(0xe6e8e8));
-  dash2.position.set(0,0.061,i); scene.add(dash2);
+function material(color, roughness = 0.8, metalness = 0) {
+    return new THREE.MeshStandardMaterial({
+        color,
+        roughness,
+        metalness
+    });
 }
 
-// Building blocks with window bands. These are temporary procedural placeholders;
-// replace with authored, detailed 3D assets as production art is added.
-const buildingColors = [0x7e8b96,0x9b9fa2,0x697985,0xb0a69c,0x78828a];
-function building(x,z,w,d,h,index) {
-  const bodyMat = mat(buildingColors[index % buildingColors.length]);
-  box(w,h,d,bodyMat,x,h/2,z);
-  const floorCount = Math.max(3, Math.floor(h/3.4));
-  const cols = Math.max(2, Math.floor(w/2.8));
-  for(let f=1; f<floorCount; f++) for(let c=0;c<cols;c++) {
-    const winMat = new THREE.MeshStandardMaterial({color:0x263d50, roughness:0.35, metalness:0.15});
-    const win = new THREE.Mesh(new THREE.BoxGeometry(0.95,1.25,0.07),winMat);
-    win.position.set(x-w/2+(c+0.6)*(w/cols),f*3.4,z-d/2-0.045);
-    scene.add(win);
-    const win2 = win.clone(); win2.position.z=z+d/2+0.045; scene.add(win2);
-  }
-  box(w,0.45,d,mat(0x303943),x,0.22,z);
+const asphalt = material(0x30343a);
+const pavement = material(0xb7b9b9);
+const concrete = material(0x777d82);
+const white = material(0xe9e9e5);
+const darkGlass = material(0x263e50, 0.25, 0.35);
+const windowGlass = material(0x527083, 0.25, 0.3);
+
+// ======================================
+// OBJECT CREATION
+// ======================================
+
+function addBox(w, h, d, mat, x, y, z, shadows = true) {
+    const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(w, h, d),
+        mat
+    );
+
+    mesh.position.set(x, y, z);
+    mesh.castShadow = shadows;
+    mesh.receiveShadow = true;
+
+    scene.add(mesh);
+
+    return mesh;
 }
-const blocks = [
-  [-22,-22,13,14,24],[-43,-25,15,17,34],[-23,24,15,16,29],[-45,27,14,15,20],
-  [23,-23,15,15,32],[44,-25,14,16,25],[24,25,16,16,23],[45,27,15,15,37],
-  [-68,0,18,22,31],[68,0,18,22,28]
+
+function addGround() {
+    const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(350, 350),
+        material(0x66766d)
+    );
+
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.08;
+    ground.receiveShadow = true;
+
+    scene.add(ground);
+}
+
+addGround();
+
+// ======================================
+// ROADS
+// ======================================
+
+function addRoad(w, d, x, z) {
+    const road = new THREE.Mesh(
+        new THREE.PlaneGeometry(w, d),
+        asphalt
+    );
+
+    road.rotation.x = -Math.PI / 2;
+    road.position.set(x, 0.02, z);
+    road.receiveShadow = true;
+
+    scene.add(road);
+}
+
+addRoad(180, 20, 0, 0);
+addRoad(20, 180, 0, 0);
+
+// Pavements
+for (const side of [-1, 1]) {
+    addRoad(180, 5, 0, side * 12.5);
+    addRoad(5, 180, side * 12.5, 0);
+}
+
+// Road markings
+for (let i = -82; i <= 82; i += 10) {
+    addBox(3.5, 0.025, 0.18, white, i, 0.065, 0);
+    addBox(0.18, 0.025, 3.5, white, 0, 0.065, i);
+}
+
+// Crosswalks
+for (let i = -8; i <= 8; i += 2) {
+    addBox(1.1, 0.035, 7, white, i, 0.07, 11);
+    addBox(7, 0.035, 1.1, white, 11, 0.07, i);
+}
+
+// ======================================
+// BUILDINGS
+// ======================================
+
+const buildingColors = [
+    0x727d86,
+    0x858b8e,
+    0x686f79,
+    0x9a938b,
+    0x596a78,
+    0x858b91
 ];
-blocks.forEach((b,i)=>building(...b,i));
 
-// Streetlights
-for(let i=-55;i<=55;i+=22) for(const side of [-1,1]) {
-  box(0.16,5,0.16,concrete,side*14,2.5,i,false);
-  box(1.5,0.12,0.12,mat(0x303943),side*14+0.65,4.95,i,false);
-  const lamp = new THREE.PointLight(0xffe4b5,0.2,8); lamp.position.set(side*14+1.2,4.7,i); scene.add(lamp);
+function createBuilding(x, z, width, depth, height, index) {
+    const building = new THREE.Group();
+
+    const body = new THREE.Mesh(
+        new THREE.BoxGeometry(width, height, depth),
+        material(buildingColors[index % buildingColors.length])
+    );
+
+    body.position.y = height / 2;
+    body.castShadow = true;
+    body.receiveShadow = true;
+
+    building.add(body);
+
+    const floors = Math.floor(height / 3.2);
+    const columns = Math.max(2, Math.floor(width / 3));
+
+    // Front and back windows
+    for (let floor = 0; floor < floors; floor++) {
+        for (let col = 0; col < columns; col++) {
+            const windowGeometry = new THREE.BoxGeometry(
+                1.35,
+                1.65,
+                0.08
+            );
+
+            const front = new THREE.Mesh(
+                windowGeometry,
+                floor % 4 === 0 ? darkGlass : windowGlass
+            );
+
+            front.position.set(
+                -width / 2 + (col + 0.5) * width / columns,
+                1.8 + floor * 3.2,
+                depth / 2 + 0.05
+            );
+
+            building.add(front);
+
+            const back = front.clone();
+            back.position.z = -depth / 2 - 0.05;
+
+            building.add(back);
+        }
+    }
+
+    // Side windows
+    for (let floor = 0; floor < floors; floor++) {
+        for (let col = 0; col < Math.floor(depth / 3); col++) {
+            const sideWindow = new THREE.Mesh(
+                new THREE.BoxGeometry(0.08, 1.65, 1.35),
+                windowGlass
+            );
+
+            sideWindow.position.set(
+                width / 2 + 0.05,
+                1.8 + floor * 3.2,
+                -depth / 2 + (col + 0.5) * depth / Math.floor(depth / 3)
+            );
+
+            building.add(sideWindow);
+
+            const opposite = sideWindow.clone();
+            opposite.position.x = -width / 2 - 0.05;
+
+            building.add(opposite);
+        }
+    }
+
+    // Ground floor entrance
+    const entrance = new THREE.Mesh(
+        new THREE.BoxGeometry(2, 2.6, 0.12),
+        darkGlass
+    );
+
+    entrance.position.set(0, 1.35, depth / 2 + 0.08);
+    building.add(entrance);
+
+    building.position.set(x, 0, z);
+    scene.add(building);
 }
 
-// Player placeholder: articulated capsule-like body, designed to be replaced by a rigged human asset.
-const player = new THREE.Group(); scene.add(player);
-const skin = mat(0xb98260), shirt = mat(0x202d3a), trousers = mat(0x20252b), shoes = mat(0x25211f);
-function limb(radiusTop,radiusBottom,length,material,x,y,z) {
-  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radiusTop,radiusBottom,length,10),material);
-  mesh.position.set(x,y,z); mesh.castShadow=true; player.add(mesh); return mesh;
-}
-const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.43,0.62,4,8),shirt); torso.position.y=1.55; torso.castShadow=true; player.add(torso);
-const head = new THREE.Mesh(new THREE.SphereGeometry(0.27,16,12),skin); head.position.y=2.35; head.castShadow=true; player.add(head);
-const hair = new THREE.Mesh(new THREE.SphereGeometry(0.275,16,8,0,Math.PI*2,0,Math.PI*0.52),mat(0x17191b)); hair.position.y=2.43; player.add(hair);
-for(const side of [-1,1]) {
-  limb(0.12,0.14,0.72,trousers,side*0.22,0.62,0);
-  limb(0.13,0.11,0.68,shirt,side*0.52,1.58,0);
-  const foot=box(0.22,0.13,0.42,shoes,side*0.22,0.12,-0.1); player.add(foot); scene.remove(foot);
-}
-player.position.set(0,0,5);
+// City blocks
+const blocks = [
+    [-24, -24, 16, 16, 30],
+    [-47, -25, 17, 17, 40],
+    [-24, 25, 17, 17, 34],
+    [-47, 27, 17, 17, 25],
+    [24, -24, 17, 17, 38],
+    [47, -25, 17, 17, 31],
+    [24, 25, 17, 17, 28],
+    [47, 27, 17, 17, 42],
+    [-72, 0, 18, 23, 35],
+    [72, 0, 18, 23, 32]
+];
 
-let yaw = 0, moveX = 0, moveY = 0, jumping = false, verticalVelocity = 0;
-const joystick = document.querySelector('#joystick'), stick = document.querySelector('#stick');
+blocks.forEach((b, i) => createBuilding(...b, i));
+
+// ======================================
+// STREETLIGHTS
+// ======================================
+
+for (let i = -65; i <= 65; i += 22) {
+    for (const side of [-1, 1]) {
+        const x = side * 15;
+
+        addBox(
+            0.18, 5.5, 0.18,
+            concrete,
+            x, 2.75, i
+        );
+
+        addBox(
+            1.5, 0.15, 0.15,
+            concrete,
+            x + 0.65, 5.25, i
+        );
+
+        const lamp = new THREE.PointLight(
+            0xffe4bd,
+            0.15,
+            9
+        );
+
+        lamp.position.set(x + 1.2, 5, i);
+        scene.add(lamp);
+    }
+}
+
+// ======================================
+// TREES
+// ======================================
+
+const trunkMaterial = material(0x574333);
+const leafMaterial = material(0x365b3b);
+
+function createTree(x, z) {
+    const tree = new THREE.Group();
+
+    const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18, 0.24, 2.5, 8),
+        trunkMaterial
+    );
+
+    trunk.position.y = 1.25;
+    trunk.castShadow = true;
+
+    tree.add(trunk);
+
+    const leaves = new THREE.Mesh(
+        new THREE.SphereGeometry(1.15, 12, 10),
+        leafMaterial
+    );
+
+    leaves.position.y = 3;
+    leaves.castShadow = true;
+
+    tree.add(leaves);
+
+    tree.position.set(x, 0, z);
+
+    scene.add(tree);
+}
+
+for (let i = -55; i <= 55; i += 18) {
+    createTree(-17, i);
+    createTree(17, i);
+}
+
+// ======================================
+// PLAYER CHARACTER
+// ======================================
+
+const player = new THREE.Group();
+scene.add(player);
+
+const skin = material(0xb98260);
+const shirt = material(0x263341);
+const trousers = material(0x25282d);
+const shoes = material(0x171717);
+const hair = material(0x171717);
+
+function makeSphere(parent, radius, mat, x, y, z) {
+    const mesh = new THREE.Mesh(
+        new THREE.SphereGeometry(radius, 20, 16),
+        mat
+    );
+
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+
+    parent.add(mesh);
+
+    return mesh;
+}
+
+function makeLimb(parent, top, bottom, length, mat, x, y, z) {
+    const mesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(top, bottom, length, 12),
+        mat
+    );
+
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+
+    parent.add(mesh);
+
+    return mesh;
+}
+
+// Torso
+const torso = new THREE.Mesh(
+    new THREE.CapsuleGeometry(0.38, 0.65, 6, 12),
+    shirt
+);
+
+torso.position.y = 1.55;
+torso.castShadow = true;
+
+player.add(torso);
+
+// Neck
+makeLimb(player, 0.12, 0.12, 0.25, skin, 0, 2.05, 0);
+
+// Head
+makeSphere(player, 0.29, skin, 0, 2.36, 0);
+
+// Hair
+makeSphere(player, 0.292, hair, 0, 2.49, 0);
+
+// Arms
+const arms = [];
+
+for (const side of [-1, 1]) {
+    const arm = new THREE.Group();
+
+    arm.position.set(side * 0.43, 1.82, 0);
+    player.add(arm);
+
+    makeLimb(
+        arm,
+        0.13,
+        0.11,
+        0.68,
+        shirt,
+        0,
+        -0.35,
+        0
+    );
+
+    makeSphere(
+        arm,
+        0.115,
+        skin,
+        0,
+        -0.72,
+        0
+    );
+
+    arms.push(arm);
+}
+
+// Legs
+const legs = [];
+
+for (const side of [-1, 1]) {
+    const leg = new THREE.Group();
+
+    leg.position.set(side * 0.2, 0.95, 0);
+    player.add(leg);
+
+    makeLimb(
+        leg,
+        0.15,
+        0.13,
+        0.82,
+        trousers,
+        0,
+        -0.38,
+        0
+    );
+
+    const foot = new THREE.Mesh(
+        new THREE.BoxGeometry(0.27, 0.15, 0.43),
+        shoes
+    );
+
+    foot.position.set(0, -0.83, 0.1);
+    foot.castShadow = true;
+
+    leg.add(foot);
+
+    legs.push(leg);
+}
+
+player.position.set(0, 0, 5);
+
+// ======================================
+// MOBILE CONTROLS
+// ======================================
+
+const joystick = document.querySelector('#joystick');
+const jumpButton = document.querySelector('#jump');
+
+if (!joystick || !jumpButton) {
+    throw new Error('Mobile control elements are missing.');
+}
+
+// Create joystick inner control if absent
+let stick = document.querySelector('#stick');
+
+if (!stick) {
+    stick = document.createElement('div');
+    stick.id = 'stick';
+
+    Object.assign(stick.style, {
+        position: 'absolute',
+        width: '42%',
+        height: '42%',
+        borderRadius: '50%',
+        background: 'rgba(255,255,255,0.35)',
+        border: '2px solid rgba(255,255,255,0.7)',
+        left: '29%',
+        top: '29%',
+        pointerEvents: 'none',
+        boxSizing: 'border-box'
+    });
+
+    joystick.appendChild(stick);
+}
+
+joystick.style.touchAction = 'none';
+jumpButton.style.touchAction = 'none';
+
+let moveX = 0;
+let moveY = 0;
 let joyPointer = null;
-function setJoy(e) {
-  const r=joystick.getBoundingClientRect(), cx=r.left+r.width/2, cy=r.top+r.height/2;
-  let dx=e.clientX-cx, dy=e.clientY-cy, len=Math.hypot(dx,dy), max=42;
-  if(len>max){dx=dx/len*max;dy=dy/len*max;}
-  stick.style.transform=`translate(${dx}px,${dy}px)`;
-  moveX=dx/max; moveY=dy/max;
-}
-joystick.addEventListener('pointerdown',e=>{joyPointer=e.pointerId;joystick.setPointerCapture(joyPointer);setJoy(e);});
-joystick.addEventListener('pointermove',e=>{if(e.pointerId===joyPointer)setJoy(e);});
-function releaseJoy(){joyPointer=null;moveX=0;moveY=0;stick.style.transform='translate(0,0)';}
-joystick.addEventListener('pointerup',releaseJoy); joystick.addEventListener('pointercancel',releaseJoy);
 
-document.querySelector('#jump').addEventListener('pointerdown',()=>{if(player.position.y<0.02){verticalVelocity=5.2;jumping=true;}});
-let lookPointer=null,lastX=0;
-renderer.domElement.addEventListener('pointerdown',e=>{if(e.clientX>innerWidth*0.34){lookPointer=e.pointerId;lastX=e.clientX;}});
-renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerId===lookPointer){yaw-=(e.clientX-lastX)*0.004;lastX=e.clientX;}});
-renderer.domElement.addEventListener('pointerup',()=>lookPointer=null);
-renderer.domElement.addEventListener('pointercancel',()=>lookPointer=null);
+function updateJoystick(event) {
+    const rect = joystick.getBoundingClientRect();
 
-const clock=new THREE.Clock();
-const forward=new THREE.Vector3(), right=new THREE.Vector3();
-function animate(){
-  requestAnimationFrame(animate);
-  const dt=Math.min(clock.getDelta(),0.035);
-  const inputLen=Math.hypot(moveX,moveY);
-  if(inputLen>0.08){
-    forward.set(-Math.sin(yaw),0,-Math.cos(yaw));
-    right.set(Math.cos(yaw),0,-Math.sin(yaw));
-    const direction=forward.clone().multiplyScalar(-moveY).add(right.multiplyScalar(moveX)).normalize();
-    player.position.addScaledVector(direction,dt*4.2);
-    player.rotation.y=Math.atan2(direction.x,direction.z);
-  }
-  if(jumping || player.position.y>0){
-    verticalVelocity-=14*dt; player.position.y+=verticalVelocity*dt;
-    if(player.position.y<=0){player.position.y=0;verticalVelocity=0;jumping=false;}
-  }
-  const target=new THREE.Vector3(player.position.x,player.position.y+1.5,player.position.z);
-  const camOffset=new THREE.Vector3(Math.sin(yaw)*7,4.1,Math.cos(yaw)*7);
-  camera.position.lerp(target.clone().add(camOffset),1-Math.pow(0.001,dt));
-  camera.lookAt(target);
-  renderer.render(scene,camera);
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+
+    let dx = event.clientX - centerX;
+    let dy = event.clientY - centerY;
+
+    const max = rect.width * 0.32;
+    const length = Math.hypot(dx, dy);
+
+    if (length > max) {
+        dx = dx / length * max;
+        dy = dy / length * max;
+    }
+
+    stick.style.transform = `translate(${dx}px, ${dy}px)`;
+
+    moveX = dx / max;
+    moveY = dy / max;
 }
+
+joystick.addEventListener('pointerdown', event => {
+    joyPointer = event.pointerId;
+
+    joystick.setPointerCapture(event.pointerId);
+
+    updateJoystick(event);
+});
+
+joystick.addEventListener('pointermove', event => {
+    if (event.pointerId === joyPointer) {
+        updateJoystick(event);
+    }
+});
+
+function releaseJoystick() {
+    joyPointer = null;
+    moveX = 0;
+    moveY = 0;
+
+    stick.style.transform = 'translate(0px, 0px)';
+}
+
+joystick.addEventListener('pointerup', releaseJoystick);
+joystick.addEventListener('pointercancel', releaseJoystick);
+
+// ======================================
+// JUMP
+// ======================================
+
+let verticalVelocity = 0;
+let jumping = false;
+
+jumpButton.addEventListener('pointerdown', event => {
+    event.preventDefault();
+
+    if (!jumping && player.position.y <= 0.01) {
+        verticalVelocity = 5.2;
+        jumping = true;
+    }
+});
+
+// ======================================
+// CAMERA
+// ======================================
+
+let yaw = 0;
+let lookPointer = null;
+let lastX = 0;
+
+renderer.domElement.addEventListener('pointerdown', event => {
+    if (event.clientX > innerWidth * 0.35) {
+        lookPointer = event.pointerId;
+        lastX = event.clientX;
+
+        renderer.domElement.setPointerCapture(event.pointerId);
+    }
+});
+
+renderer.domElement.addEventListener('pointermove', event => {
+    if (event.pointerId === lookPointer) {
+        yaw -= (event.clientX - lastX) * 0.004;
+        lastX = event.clientX;
+    }
+});
+
+renderer.domElement.addEventListener('pointerup', () => {
+    lookPointer = null;
+});
+
+renderer.domElement.addEventListener('pointercancel', () => {
+    lookPointer = null;
+});
+
+// ======================================
+// ANIMATION
+// ======================================
+
+const clock = new THREE.Clock();
+
+const forward = new THREE.Vector3();
+const right = new THREE.Vector3();
+const direction = new THREE.Vector3();
+
+function animate() {
+    requestAnimationFrame(animate);
+
+    const dt = Math.min(clock.getDelta(), 0.035);
+
+    const moving = Math.hypot(moveX, moveY) > 0.08;
+
+    if (moving) {
+        forward.set(
+            -Math.sin(yaw),
+            0,
+            -Math.cos(yaw)
+        );
+
+        right.set(
+            Math.cos(yaw),
+            0,
+            -Math.sin(yaw)
+        );
+
+        direction
+            .copy(forward)
+            .multiplyScalar(-moveY)
+            .addScaledVector(right, moveX)
+            .normalize();
+
+        player.position.addScaledVector(
+            direction,
+            dt * 4.2
+        );
+
+        player.rotation.y = Math.atan2(
+            direction.x,
+            direction.z
+        );
+
+        const step = Math.sin(clock.elapsedTime * 10) * 0.35;
+
+        legs[0].rotation.x = step;
+        legs[1].rotation.x = -step;
+
+        arms[0].rotation.x = -step * 0.7;
+        arms[1].rotation.x = step * 0.7;
+    } else {
+        legs.forEach(leg => {
+            leg.rotation.x *= 0.8;
+        });
+
+        arms.forEach(arm => {
+            arm.rotation.x *= 0.8;
+        });
+    }
+
+    // Jump physics
+    if (jumping || player.position.y > 0) {
+        verticalVelocity -= 14 * dt;
+        player.position.y += verticalVelocity * dt;
+
+        if (player.position.y <= 0) {
+            player.position.y = 0;
+            verticalVelocity = 0;
+            jumping = false;
+        }
+    }
+
+    // Camera follows player
+    const target = new THREE.Vector3(
+        player.position.x,
+        player.position.y + 1.55,
+        player.position.z
+    );
+
+    const offset = new THREE.Vector3(
+        Math.sin(yaw) * 7,
+        4.2,
+        Math.cos(yaw) * 7
+    );
+
+    camera.position.lerp(
+        target.clone().add(offset),
+        1 - Math.pow(0.001, dt)
+    );
+
+    camera.lookAt(target);
+
+    renderer.render(scene, camera);
+}
+
 animate();
 
-addEventListener('resize',()=>{
-  camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.7)); renderer.setSize(innerWidth,innerHeight);
+// ======================================
+// SCREEN RESIZE
+// ======================================
+
+window.addEventListener('resize', () => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+    renderer.setSize(innerWidth, innerHeight);
 });
