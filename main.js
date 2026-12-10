@@ -143,7 +143,7 @@ const buildingColors = [
 function createBuilding(x, z, w, d, h, index = 0) {
     const group = new THREE.Group();
 
-    const body = box(
+    box(
         w, h, d,
         mat(buildingColors[index % buildingColors.length]),
         0, h / 2, 0,
@@ -592,6 +592,201 @@ function createRoadSign(x, z, color = 0x245b45) {
 
 createRoadSign(-15.8, 7.5);
 createRoadSign(15.8, -7.5, 0x31577a);
+
+// ==========================================
+// RESIDENTIAL NEIGHBOURHOODS
+// ==========================================
+
+const houseWallColors = [
+    0xd8c7a8, 0xc9d1d5, 0xe0ded4, 0xc5b6a5,
+    0xd9d0bd, 0xbfc9c1, 0xe5d7c5, 0xc9c4b9
+];
+
+const roofColors = [
+    0x7b3430, 0x454c55, 0x8a6546, 0x525b62
+];
+
+const fenceMaterial = mat(0xe1ded3);
+const lawnMaterial = mat(0x587b49);
+const drivewayMaterial = mat(0x999b98);
+
+function createHouse(x, z, index, facing = 1) {
+    const group = new THREE.Group();
+    const wallColor = mat(houseWallColors[index % houseWallColors.length]);
+    const roofColor = mat(roofColors[index % roofColors.length]);
+    const width = 10;
+    const depth = 8;
+    const height = 4.2;
+
+    // Garden lawn and house foundation
+    box(17, 0.12, 15, lawnMaterial, 0, 0.02, 0, group);
+    box(width + 0.5, 0.35, depth + 0.5, concrete,
+        0, 0.18, 0, group);
+
+    // Main house
+    box(width, height, depth, wallColor,
+        0, height / 2 + 0.35, 0, group);
+
+    // Pitched roof made from two sloping panels
+    const roofLeft = new THREE.Mesh(
+        new THREE.BoxGeometry(5.8, 0.35, 9),
+        roofColor
+    );
+    roofLeft.position.set(-2.35, 4.95, 0);
+    roofLeft.rotation.z = -0.48;
+    roofLeft.castShadow = true;
+    group.add(roofLeft);
+
+    const roofRight = new THREE.Mesh(
+        new THREE.BoxGeometry(5.8, 0.35, 9),
+        roofColor
+    );
+    roofRight.position.set(2.35, 4.95, 0);
+    roofRight.rotation.z = 0.48;
+    roofRight.castShadow = true;
+    group.add(roofRight);
+
+    // Front door and porch
+    const frontZ = facing * (depth / 2 + 0.08);
+    box(1.35, 2.5, 0.16, darkGlass, 0, 1.6, frontZ, group);
+    box(2.5, 0.18, 1.5, concrete, 0, 0.35,
+        facing * (depth / 2 + 0.7), group);
+
+    // Front windows
+    for (const wx of [-3.1, 3.1]) {
+        box(1.65, 1.35, 0.12, glass, wx, 2.35, frontZ, group);
+        box(1.8, 0.09, 0.18, white, wx, 2.35, frontZ + facing * 0.08, group);
+    }
+
+    // Side windows
+    for (const side of [-1, 1]) {
+        box(0.12, 1.25, 1.5, glass,
+            side * (width / 2 + 0.07), 2.35, 0, group);
+    }
+
+    // Small chimney
+    box(0.8, 1.4, 0.8, concrete, -3.2, 5.1, -2.2, group);
+
+    // Driveway leading toward the street
+    box(4.2, 0.08, 7, drivewayMaterial,
+        0, 0.10, facing * 7.2, group);
+
+    // Low garden fence, leaving an opening for driveway
+    for (const side of [-1, 1]) {
+        box(0.18, 0.85, 14, fenceMaterial,
+            side * 8.3, 0.48, 0, group);
+        box(5.8, 0.85, 0.18, fenceMaterial,
+            side * 5.3, 0.48, -7.1, group);
+    }
+
+    // Small shrubs in the garden
+    for (const shrubX of [-6.2, 6.2]) {
+        const shrub = new THREE.Mesh(
+            new THREE.SphereGeometry(0.65, 10, 8),
+            leafMaterial
+        );
+        shrub.position.set(shrubX, 0.65, facing * 4.5);
+        shrub.castShadow = true;
+        group.add(shrub);
+    }
+
+    group.position.set(x, 0, z);
+    scene.add(group);
+    return group;
+}
+
+// Two residential neighbourhoods with eight houses each
+const residentialRows = [
+    { z: -178, facing: 1 },
+    { z: 178, facing: -1 }
+];
+
+let houseIndex = 0;
+
+for (const row of residentialRows) {
+    for (const x of [-155, -120, -85, -50, 50, 85, 120, 155]) {
+        createHouse(x, row.z, houseIndex++, row.facing);
+    }
+}
+
+// Residential access roads and pavements
+road(190, 12, 0, -157);
+road(190, 12, 0, 157);
+
+for (const z of [-164, -150, 150, 164]) {
+    road(190, 2.5, 0, z, pavement, 0.035);
+}
+
+// Connect the neighbourhood streets to the existing city
+road(12, 320, 0, 0);
+road(5, 320, -8.5, 0, pavement, 0.035);
+road(5, 320, 8.5, 0, pavement, 0.035);
+
+// Residential road lane markings
+for (let x = -88; x <= 88; x += 14) {
+    box(5, 0.025, 0.12, white, x, 0.065, -157);
+    box(5, 0.025, 0.12, white, x, 0.065, 157);
+}
+
+// Residential street trees and lamps
+for (let x = -170; x <= 170; x += 34) {
+    createTree(x, -145, 0.85);
+    createTree(x, 145, 0.85);
+
+    box(0.16, 4.5, 0.16, metal, x, 2.25, -151);
+    box(0.16, 4.5, 0.16, metal, x, 2.25, 151);
+
+    const residentialLampA = new THREE.PointLight(0xffe4bd, 0.12, 8);
+    residentialLampA.position.set(x, 4.2, -151);
+    scene.add(residentialLampA);
+
+    const residentialLampB = new THREE.PointLight(0xffe4bd, 0.12, 8);
+    residentialLampB.position.set(x, 4.2, 151);
+    scene.add(residentialLampB);
+}
+
+// Small neighbourhood park between the two residential rows
+function createNeighbourhoodPark() {
+    const park = new THREE.Group();
+
+    const grass = new THREE.Mesh(
+        new THREE.PlaneGeometry(32, 24),
+        lawnMaterial
+    );
+    grass.rotation.x = -Math.PI / 2;
+    grass.position.y = 0.04;
+    park.add(grass);
+
+    // Walking paths
+    const pathMat = pavement;
+    const pathA = new THREE.Mesh(
+        new THREE.PlaneGeometry(3, 24),
+        pathMat
+    );
+    pathA.rotation.x = -Math.PI / 2;
+    pathA.position.set(0, 0.07, 0);
+    park.add(pathA);
+
+    const pathB = new THREE.Mesh(
+        new THREE.PlaneGeometry(32, 3),
+        pathMat
+    );
+    pathB.rotation.x = -Math.PI / 2;
+    pathB.position.set(0, 0.075, 0);
+    park.add(pathB);
+
+    park.position.set(-18, 0, 178);
+    scene.add(park);
+
+    createTree(-29, 170, 0.9);
+    createTree(-7, 170, 0.9);
+    createTree(-29, 186, 0.9);
+    createTree(-7, 186, 0.9);
+    createBench(-18, 174, Math.PI / 2);
+    createBench(-18, 183, Math.PI / 2);
+}
+
+createNeighbourhoodPark();
 
 // ==========================================
 // PLAYER CHARACTER
