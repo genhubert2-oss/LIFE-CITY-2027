@@ -1,26 +1,20 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-// ======================================
-// LIFE CITY 2027
-// Improved 3D Foundation
-// ======================================
+// ==========================================
+// LIFE CITY 2027 - EXPANDED CITY
+// ==========================================
 
 const root = document.querySelector('#game-root');
 
-if (!root) {
-    throw new Error('Game root not found.');
-}
+if (!root) throw new Error('Game root not found.');
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9aafc0);
-scene.fog = new THREE.Fog(0x9aafc0, 85, 260);
+scene.fog = new THREE.Fog(0x9aafc0, 120, 420);
 
 const camera = new THREE.PerspectiveCamera(
-    70,
-    innerWidth / innerHeight,
-    0.1,
-    500
+    70, innerWidth / innerHeight, 0.1, 600
 );
 
 const renderer = new THREE.WebGLRenderer({
@@ -35,212 +29,148 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
-
 renderer.domElement.style.touchAction = 'none';
+
 root.appendChild(renderer.domElement);
 
-// ======================================
+// ==========================================
 // LIGHTING
-// ======================================
+// ==========================================
 
-scene.add(
-    new THREE.HemisphereLight(
-        0xdceaff,
-        0x55515a,
-        2
-    )
-);
+scene.add(new THREE.HemisphereLight(0xdceaff, 0x55515a, 2));
 
 const sun = new THREE.DirectionalLight(0xffe4bd, 3);
-
-sun.position.set(-35, 65, 30);
+sun.position.set(-60, 100, 50);
 sun.castShadow = true;
 sun.shadow.mapSize.set(1536, 1536);
-
-sun.shadow.camera.left = -90;
-sun.shadow.camera.right = 90;
-sun.shadow.camera.top = 90;
-sun.shadow.camera.bottom = -90;
-
+sun.shadow.camera.left = -180;
+sun.shadow.camera.right = 180;
+sun.shadow.camera.top = 180;
+sun.shadow.camera.bottom = -180;
 scene.add(sun);
 
-// ======================================
+// ==========================================
 // MATERIALS
-// ======================================
+// ==========================================
 
-function material(color, roughness = 0.8, metalness = 0) {
+function mat(color, roughness = 0.8, metalness = 0) {
     return new THREE.MeshStandardMaterial({
-        color,
-        roughness,
-        metalness
+        color, roughness, metalness
     });
 }
 
-const asphalt = material(0x30343a);
-const pavement = material(0xb7b9b9);
-const concrete = material(0x777d82);
-const white = material(0xe9e9e5);
-const darkGlass = material(0x263e50, 0.25, 0.35);
-const windowGlass = material(0x527083, 0.25, 0.3);
+const asphalt = mat(0x30343a);
+const pavement = mat(0xb7b9b9);
+const concrete = mat(0x777d82);
+const white = mat(0xe9e9e5);
+const glass = mat(0x527083, 0.25, 0.3);
+const darkGlass = mat(0x263e50, 0.25, 0.35);
+const metal = mat(0x343b40, 0.5, 0.35);
+const wood = mat(0x70513a);
 
-// ======================================
-// OBJECT CREATION
-// ======================================
+// ==========================================
+// OBJECT HELPERS
+// ==========================================
 
-function addBox(w, h, d, mat, x, y, z, shadows = true) {
+function box(w, h, d, material, x, y, z, parent = scene) {
     const mesh = new THREE.Mesh(
         new THREE.BoxGeometry(w, h, d),
-        mat
+        material
     );
 
     mesh.position.set(x, y, z);
-    mesh.castShadow = shadows;
+    mesh.castShadow = true;
     mesh.receiveShadow = true;
-
-    scene.add(mesh);
-
+    parent.add(mesh);
     return mesh;
 }
 
-function addGround() {
-    const ground = new THREE.Mesh(
-        new THREE.PlaneGeometry(350, 350),
-        material(0x66766d)
-    );
-
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -0.08;
-    ground.receiveShadow = true;
-
-    scene.add(ground);
-}
-
-addGround();
-
-// ======================================
-// ROADS
-// ======================================
-
-function addRoad(w, d, x, z, surface = asphalt, y = 0.02) {
-    const road = new THREE.Mesh(
+function road(w, d, x, z, material = asphalt, y = 0.02) {
+    const mesh = new THREE.Mesh(
         new THREE.PlaneGeometry(w, d),
-        surface
+        material
     );
 
-    road.rotation.x = -Math.PI / 2;
-    road.position.set(x, y, z);
-    road.receiveShadow = true;
-    scene.add(road);
-    return road;
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(x, y, z);
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+    return mesh;
 }
 
-addRoad(180, 20, 0, 0);
-addRoad(20, 180, 0, 0);
+// Ground
+road(500, 500, 0, 0, mat(0x66766d), -0.08);
+
+// ==========================================
+// MAIN ROADS
+// ==========================================
+
+road(180, 20, 0, 0);
+road(20, 180, 0, 0);
 
 for (const side of [-1, 1]) {
-    addRoad(180, 5, 0, side * 12.5, pavement, 0.035);
-    addRoad(5, 180, side * 12.5, 0, pavement, 0.035);
+    road(180, 5, 0, side * 12.5, pavement, 0.035);
+    road(5, 180, side * 12.5, 0, pavement, 0.035);
 
-    addBox(180, 0.16, 0.22, concrete, 0, 0.10, side * 10.05);
-    addBox(0.22, 0.16, 180, concrete, side * 10.05, 0.10, 0);
+    box(180, 0.16, 0.22, concrete, 0, 0.1, side * 10.05);
+    box(0.22, 0.16, 180, concrete, side * 10.05, 0.1, 0);
 }
 
 for (let i = -82; i <= 82; i += 12) {
-    addBox(5.5, 0.025, 0.16, white, i, 0.065, 0);
-    addBox(0.16, 0.025, 5.5, white, 0, 0.065, i);
+    box(5.5, 0.025, 0.16, white, i, 0.065, 0);
+    box(0.16, 0.025, 5.5, white, 0, 0.065, i);
 }
 
 for (const side of [-1, 1]) {
-    addBox(180, 0.025, 0.12, white, 0, 0.065, side * 8.9);
-    addBox(0.12, 0.025, 180, white, side * 8.9, 0.065, 0);
+    box(180, 0.025, 0.12, white, 0, 0.065, side * 8.9);
+    box(0.12, 0.025, 180, white, side * 8.9, 0.065, 0);
 }
 
 for (let i = -8; i <= 8; i += 2) {
-    addBox(1.1, 0.035, 7, white, i, 0.07, 11);
-    addBox(7, 0.035, 1.1, white, 11, 0.07, i);
+    box(1.1, 0.035, 7, white, i, 0.07, 11);
+    box(7, 0.035, 1.1, white, 11, 0.07, i);
 }
 
-for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-        addBox(5, 0.10, 5, pavement, sx * 13, 0.07, sz * 13);
-    }
-}
-
-// ======================================
+// ==========================================
 // BUILDINGS
-// ======================================
+// ==========================================
 
 const buildingColors = [
-    0x727d86,
-    0x858b8e,
-    0x686f79,
-    0x9a938b,
-    0x596a78,
-    0x858b91
+    0x727d86, 0x858b8e, 0x686f79,
+    0x9a938b, 0x596a78, 0x858b91
 ];
 
-function createBuilding(x, z, width, depth, height, index) {
-    const building = new THREE.Group();
+function createBuilding(x, z, w, d, h, index = 0) {
+    const group = new THREE.Group();
 
-    const body = new THREE.Mesh(
-        new THREE.BoxGeometry(width, height, depth),
-        material(buildingColors[index % buildingColors.length])
+    const body = box(
+        w, h, d,
+        mat(buildingColors[index % buildingColors.length]),
+        0, h / 2, 0,
+        group
     );
 
-    body.position.y = height / 2;
-    body.castShadow = true;
-    body.receiveShadow = true;
-
-    building.add(body);
-
-    const floors = Math.floor(height / 3.2);
-    const columns = Math.max(2, Math.floor(width / 3));
+    const floors = Math.floor(h / 3.2);
+    const columns = Math.max(2, Math.floor(w / 3));
 
     for (let floor = 0; floor < floors; floor++) {
         for (let col = 0; col < columns; col++) {
-            const windowGeometry = new THREE.BoxGeometry(
-                1.35,
-                1.65,
-                0.08
+            const windowMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(1.35, 1.65, 0.08),
+                floor % 4 === 0 ? darkGlass : glass
             );
 
-            const front = new THREE.Mesh(
-                windowGeometry,
-                floor % 4 === 0 ? darkGlass : windowGlass
-            );
-
-            front.position.set(
-                -width / 2 + (col + 0.5) * width / columns,
+            windowMesh.position.set(
+                -w / 2 + (col + 0.5) * w / columns,
                 1.8 + floor * 3.2,
-                depth / 2 + 0.05
+                d / 2 + 0.05
             );
 
-            building.add(front);
+            group.add(windowMesh);
 
-            const back = front.clone();
-            back.position.z = -depth / 2 - 0.05;
-            building.add(back);
-        }
-    }
-
-    for (let floor = 0; floor < floors; floor++) {
-        for (let col = 0; col < Math.floor(depth / 3); col++) {
-            const sideWindow = new THREE.Mesh(
-                new THREE.BoxGeometry(0.08, 1.65, 1.35),
-                windowGlass
-            );
-
-            sideWindow.position.set(
-                width / 2 + 0.05,
-                1.8 + floor * 3.2,
-                -depth / 2 + (col + 0.5) * depth / Math.floor(depth / 3)
-            );
-
-            building.add(sideWindow);
-
-            const opposite = sideWindow.clone();
-            opposite.position.x = -width / 2 - 0.05;
-            building.add(opposite);
+            const back = windowMesh.clone();
+            back.position.z = -d / 2 - 0.05;
+            group.add(back);
         }
     }
 
@@ -249,95 +179,69 @@ function createBuilding(x, z, width, depth, height, index) {
         darkGlass
     );
 
-    entrance.position.set(0, 1.35, depth / 2 + 0.08);
-    building.add(entrance);
+    entrance.position.set(0, 1.35, d / 2 + 0.08);
+    group.add(entrance);
 
-    const trimMaterial = material(0x424b53, 0.65, 0.15);
+    box(w + 0.4, 0.28, d + 0.4, metal,
+        0, h + 0.12, 0, group);
 
-    const roofTrim = new THREE.Mesh(
-        new THREE.BoxGeometry(width + 0.45, 0.28, depth + 0.45),
-        trimMaterial
-    );
+    box(w + 0.12, 0.35, d + 0.12, concrete,
+        0, 0.18, 0, group);
 
-    roofTrim.position.y = height + 0.12;
-    building.add(roofTrim);
+    box(3.2, 0.18, 1.15, metal,
+        0, 2.85, d / 2 + 0.48, group);
 
-    const baseTrim = new THREE.Mesh(
-        new THREE.BoxGeometry(width + 0.12, 0.35, depth + 0.12),
-        material(0x555d63)
-    );
+    group.position.set(x, 0, z);
+    scene.add(group);
 
-    baseTrim.position.y = 0.18;
-    building.add(baseTrim);
-
-    const canopy = new THREE.Mesh(
-        new THREE.BoxGeometry(3.2, 0.18, 1.15),
-        material(0x343f49, 0.55, 0.12)
-    );
-
-    canopy.position.set(0, 2.85, depth / 2 + 0.48);
-    building.add(canopy);
-
-    for (const side of [-1, 1]) {
-        const fin = new THREE.Mesh(
-            new THREE.BoxGeometry(0.16, Math.max(3, height - 1), 0.22),
-            trimMaterial
-        );
-
-        fin.position.set(
-            side * (width / 2 - 0.35),
-            height / 2,
-            depth / 2 + 0.12
-        );
-
-        building.add(fin);
-    }
-
-    building.position.set(x, 0, z);
-    scene.add(building);
+    return group;
 }
 
+// Central city buildings
 const blocks = [
-    [-24, -24, 16, 16, 30],
-    [-47, -25, 17, 17, 40],
-    [-24, 25, 17, 17, 34],
-    [-47, 27, 17, 17, 25],
-    [24, -24, 17, 17, 38],
-    [47, -25, 17, 17, 31],
-    [24, 25, 17, 17, 28],
-    [47, 27, 17, 17, 42],
-    [-72, 0, 18, 23, 35],
-    [72, 0, 18, 23, 32]
+    [-24,-24,16,16,30],
+    [-47,-25,17,17,40],
+    [-24,25,17,17,34],
+    [-47,27,17,17,25],
+    [24,-24,17,17,38],
+    [47,-25,17,17,31],
+    [24,25,17,17,28],
+    [47,27,17,17,42],
+    [-72,0,18,23,35],
+    [72,0,18,23,32]
 ];
 
 blocks.forEach((b, i) => createBuilding(...b, i));
 
-// ======================================
-// STREETLIGHTS
-// ======================================
+// Expanded district buildings
+const districtBuildings = [
+    [-105,-45,20,18,22],
+    [-105,45,20,18,18],
+    [105,-45,20,18,26],
+    [105,45,20,18,20],
+    [-45,-105,18,20,24],
+    [45,-105,18,20,30],
+    [-45,105,18,20,21],
+    [45,105,18,20,28],
+    [-140,0,22,25,34],
+    [140,0,22,25,29],
+    [0,-140,25,22,32],
+    [0,140,25,22,27]
+];
 
-for (let i = -65; i <= 65; i += 22) {
-    for (const side of [-1, 1]) {
-        const x = side * 15;
+districtBuildings.forEach((b, i) =>
+    createBuilding(...b, i + 2)
+);
 
-        addBox(0.18, 5.5, 0.18, concrete, x, 2.75, i);
-        addBox(1.5, 0.15, 0.15, concrete, x + 0.65, 5.25, i);
-
-        const lamp = new THREE.PointLight(0xffe4bd, 0.15, 9);
-        lamp.position.set(x + 1.2, 5, i);
-        scene.add(lamp);
-    }
-}
-
-// ======================================
+// ==========================================
 // TREES
-// ======================================
+// ==========================================
 
-const trunkMaterial = material(0x574333);
-const leafMaterial = material(0x365b3b);
+const trunkMaterial = mat(0x574333);
+const leafMaterial = mat(0x365b3b);
 
-function createTree(x, z) {
-    const tree = new THREE.Group();
+function createTree(x, z, scale = 1) {
+    const group = new THREE.Group();
 
     const trunk = new THREE.Mesh(
         new THREE.CylinderGeometry(0.18, 0.24, 2.5, 8),
@@ -346,7 +250,7 @@ function createTree(x, z) {
 
     trunk.position.y = 1.25;
     trunk.castShadow = true;
-    tree.add(trunk);
+    group.add(trunk);
 
     const leaves = new THREE.Mesh(
         new THREE.SphereGeometry(1.15, 12, 10),
@@ -355,196 +259,343 @@ function createTree(x, z) {
 
     leaves.position.y = 3;
     leaves.castShadow = true;
-    tree.add(leaves);
+    group.add(leaves);
 
-    tree.position.set(x, 0, z);
-    scene.add(tree);
+    group.scale.setScalar(scale);
+    group.position.set(x, 0, z);
+    scene.add(group);
 }
 
-for (let i = -55; i <= 55; i += 18) {
+for (let i = -130; i <= 130; i += 26) {
     createTree(-17, i);
     createTree(17, i);
+    createTree(-83, i);
+    createTree(83, i);
+    createTree(i, -83);
+    createTree(i, 83);
 }
 
-// ======================================
-// CITY STREET FURNITURE
-// ======================================
-
-const benchWood = material(0x70513a);
-const benchMetal = material(0x343b40, 0.55, 0.35);
+// ==========================================
+// STREET FURNITURE
+// ==========================================
 
 function createBench(x, z, rotation = 0) {
-    const bench = new THREE.Group();
+    const group = new THREE.Group();
 
-    const seat = new THREE.Mesh(
-        new THREE.BoxGeometry(1.8, 0.12, 0.55),
-        benchWood
-    );
-
-    seat.position.y = 0.62;
-    bench.add(seat);
-
-    const back = new THREE.Mesh(
-        new THREE.BoxGeometry(1.8, 0.62, 0.12),
-        benchWood
-    );
-
-    back.position.set(0, 0.98, -0.22);
-    bench.add(back);
+    box(1.8, 0.12, 0.55, wood, 0, 0.62, 0, group);
+    box(1.8, 0.62, 0.12, wood, 0, 0.98, -0.22, group);
 
     for (const side of [-1, 1]) {
-        const leg = new THREE.Mesh(
-            new THREE.BoxGeometry(0.12, 0.62, 0.42),
-            benchMetal
-        );
-
-        leg.position.set(side * 0.68, 0.31, 0);
-        bench.add(leg);
+        box(0.12, 0.62, 0.42, metal,
+            side * 0.68, 0.31, 0, group);
     }
 
-    bench.position.set(x, 0, z);
-    bench.rotation.y = rotation;
-    scene.add(bench);
+    group.position.set(x, 0, z);
+    group.rotation.y = rotation;
+    scene.add(group);
 }
-
-createBench(-14.1, -22, Math.PI / 2);
-createBench(14.1, 22, -Math.PI / 2);
-createBench(-22, 14.1, 0);
-createBench(22, -14.1, Math.PI);
-
-const binMaterial = material(0x344b50, 0.55, 0.25);
 
 function createBin(x, z) {
     const bin = new THREE.Mesh(
         new THREE.CylinderGeometry(0.28, 0.24, 0.85, 12),
-        binMaterial
+        mat(0x344b50)
     );
 
     bin.position.set(x, 0.43, z);
-    bin.castShadow = true;
     scene.add(bin);
-
-    const lid = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.3, 0.3, 0.08, 12),
-        concrete
-    );
-
-    lid.position.set(x, 0.9, z);
-    scene.add(lid);
 }
 
-createBin(-14.2, -30);
-createBin(14.2, 30);
-createBin(-30, 14.2);
-createBin(30, -14.2);
+createBench(-14, -22, Math.PI / 2);
+createBench(14, 22, -Math.PI / 2);
+createBench(-22, 14);
+createBench(22, -14);
 
-// ======================================
-// TRAFFIC SIGNALS
-// ======================================
+createBin(-14, -30);
+createBin(14, 30);
+createBin(-30, 14);
+createBin(30, -14);
 
-const signalPoleMaterial = material(0x34383c, 0.5, 0.35);
-const signalHousingMaterial = material(0x202326, 0.5, 0.2);
+// ==========================================
+// STREETLIGHTS
+// ==========================================
 
-function createTrafficSignal(x, z, rotation = 0) {
-    const signal = new THREE.Group();
+for (let i = -130; i <= 130; i += 26) {
+    for (const side of [-1, 1]) {
+        const x = side * 15;
+
+        box(0.18, 5.5, 0.18, concrete, x, 2.75, i);
+        box(1.5, 0.15, 0.15, concrete, x + 0.65, 5.25, i);
+
+        const lamp = new THREE.PointLight(0xffe4bd, 0.15, 9);
+        lamp.position.set(x + 1.2, 5, i);
+        scene.add(lamp);
+    }
+}
+
+// ==========================================
+// STOREFRONTS
+// ==========================================
+
+function createStorefront(x, z, title, color, options = {}) {
+    const w = options.width || 12;
+    const h = options.height || 5;
+    const d = options.depth || 9;
+    const wall = mat(options.wallColor || 0xb9b7ae);
+
+    const group = new THREE.Group();
+
+    box(w, h, d, wall, 0, h / 2, 0, group);
+
+    box(w + 0.4, 0.35, d + 0.4, metal,
+        0, h + 0.15, 0, group);
+
+    // Glass shopfront
+    box(w * 0.65, 2.4, 0.12, glass,
+        0, 1.55, d / 2 + 0.08, group);
+
+    // Entrance door
+    box(1.4, 2.6, 0.16, darkGlass,
+        w * 0.35, 1.35, d / 2 + 0.1, group);
+
+    // Shop sign
+    box(w * 0.8, 0.85, 0.2, mat(color),
+        0, h - 0.8, d / 2 + 0.15, group);
+
+    // Sign text
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 128;
+
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 46px Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(title, 256, 64);
+
+    const texture = new THREE.CanvasTexture(canvas);
+
+    const signText = new THREE.Mesh(
+        new THREE.PlaneGeometry(w * 0.75, 0.65),
+        new THREE.MeshBasicMaterial({
+            map: texture,
+            transparent: true
+        })
+    );
+
+    signText.position.set(0, h - 0.8, d / 2 + 0.27);
+    group.add(signText);
+
+    group.position.set(x, 0, z);
+    scene.add(group);
+
+    return group;
+}
+
+// ==========================================
+// SUPERMARKET
+// ==========================================
+
+createStorefront(
+    -100, -70,
+    'SUPERMARKET',
+    0x247a49,
+    {
+        width: 20,
+        height: 7,
+        depth: 13,
+        wallColor: 0xe0dfd6
+    }
+);
+
+// ==========================================
+// PHARMACY
+// ==========================================
+
+createStorefront(
+    -100, 70,
+    'PHARMACY',
+    0x1976b9,
+    {
+        width: 13,
+        height: 5,
+        depth: 10,
+        wallColor: 0xe5e7e2
+    }
+);
+
+// ==========================================
+// RESTAURANT
+// ==========================================
+
+createStorefront(
+    100, -70,
+    'RESTAURANT',
+    0x9a492b,
+    {
+        width: 17,
+        height: 6,
+        depth: 12,
+        wallColor: 0xd2c4ae
+    }
+);
+
+// Restaurant outdoor tables
+for (let i = 0; i < 3; i++) {
+    const x = 90 + i * 5;
+
+    const table = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.8, 0.8, 0.15, 16),
+        wood
+    );
+
+    table.position.set(x, 1, -50);
+    scene.add(table);
+
+    box(0.15, 1, 0.15, metal, x, 0.5, -50);
+}
+
+// ==========================================
+// CLOTHING STORE
+// ==========================================
+
+createStorefront(
+    100, 70,
+    'CLOTHING',
+    0x633e8d,
+    {
+        width: 14,
+        height: 5,
+        depth: 10,
+        wallColor: 0xd4d0d9
+    }
+);
+
+// ==========================================
+// PETROL STATION
+// ==========================================
+
+const petrolRed = mat(0xb52f32);
+const pumpWhite = mat(0xe7e7e2);
+
+function createFuelPump(x, z) {
+    const pump = new THREE.Group();
+
+    box(1.2, 2.4, 1, pumpWhite, 0, 1.2, 0, pump);
+    box(0.85, 0.45, 0.08, darkGlass, 0, 1.8, 0.54, pump);
+
+    box(0.75, 0.12, 0.08, petrolRed, 0, 0.3, 0.55, pump);
+
+    const hose = new THREE.Mesh(
+        new THREE.TorusGeometry(0.38, 0.045, 8, 20, Math.PI),
+        metal
+    );
+
+    hose.position.set(0.58, 1.15, 0.3);
+    hose.rotation.z = Math.PI / 2;
+    pump.add(hose);
+
+    pump.position.set(x, 0, z);
+    scene.add(pump);
+}
+
+function createPetrolStation() {
+    const x = 125;
+    const z = 115;
+
+    // Large station canopy
+    box(27, 0.65, 20, petrolRed, x, 5.4, z);
+    box(26, 0.18, 19, white, x, 5.75, z);
+
+    // Canopy support pillars
+    for (const dx of [-11, 11]) {
+        for (const dz of [-7, 7]) {
+            box(0.45, 5, 0.45, petrolRed,
+                x + dx, 2.5, z + dz);
+        }
+    }
+
+    // Fuel pumps
+    createFuelPump(x - 7, z - 1);
+    createFuelPump(x, z - 1);
+    createFuelPump(x + 7, z - 1);
+
+    // Station office
+    createStorefront(
+        x, z + 22,
+        'FUEL STATION',
+        0xb52f32,
+        {
+            width: 13,
+            height: 5,
+            depth: 9,
+            wallColor: 0xd0d0ca
+        }
+    );
+
+    // Station sign
+    box(0.25, 5, 0.25, metal, x - 18, 2.5, z - 10);
+    box(3.2, 1.8, 0.25, petrolRed, x - 18, 5.2, z - 10);
+}
+
+createPetrolStation();
+
+// ==========================================
+// TRAFFIC LIGHTS
+// ==========================================
+
+function createTrafficSignal(x, z) {
+    const group = new THREE.Group();
 
     const pole = new THREE.Mesh(
         new THREE.CylinderGeometry(0.09, 0.11, 4.6, 10),
-        signalPoleMaterial
+        metal
     );
 
     pole.position.y = 2.3;
-    signal.add(pole);
+    group.add(pole);
 
-    const head = new THREE.Mesh(
-        new THREE.BoxGeometry(0.42, 1.15, 0.38),
-        signalHousingMaterial
-    );
+    box(0.42, 1.15, 0.38, metal, 0, 4.45, 0, group);
 
-    head.position.set(0, 4.45, 0);
-    signal.add(head);
-
-    const lampColors = [0xc8322b, 0xd8a62c, 0x329653];
-
-    lampColors.forEach((color, index) => {
+    [0xc8322b, 0xd8a62c, 0x329653].forEach((color, i) => {
         const lamp = new THREE.Mesh(
             new THREE.CircleGeometry(0.12, 16),
             new THREE.MeshBasicMaterial({ color })
         );
 
-        lamp.position.set(0, 4.78 - index * 0.32, 0.196);
-        signal.add(lamp);
+        lamp.position.set(0, 4.78 - i * 0.32, 0.2);
+        group.add(lamp);
     });
 
-    signal.position.set(x, 0, z);
-    signal.rotation.y = rotation;
-    scene.add(signal);
+    group.position.set(x, 0, z);
+    scene.add(group);
 }
 
-createTrafficSignal(-10.8, -10.8, 0);
-createTrafficSignal(10.8, 10.8, Math.PI);
+createTrafficSignal(-10.8, -10.8);
+createTrafficSignal(10.8, 10.8);
 
-// ======================================
+// ==========================================
 // ROADSIDE SIGNS
-// ======================================
+// ==========================================
 
-function createRoadSign(x, z, labelColor = 0x245b45) {
+function createRoadSign(x, z, color = 0x245b45) {
     const post = new THREE.Mesh(
         new THREE.CylinderGeometry(0.07, 0.09, 2.5, 8),
-        signalPoleMaterial
+        metal
     );
 
     post.position.set(x, 1.25, z);
     scene.add(post);
 
-    const board = new THREE.Mesh(
-        new THREE.BoxGeometry(1.5, 0.72, 0.12),
-        material(labelColor, 0.7, 0.05)
-    );
-
-    board.position.set(x, 2.25, z);
-    scene.add(board);
+    box(1.5, 0.72, 0.12, mat(color), x, 2.25, z);
 }
 
 createRoadSign(-15.8, 7.5);
 createRoadSign(15.8, -7.5, 0x31577a);
 
-// ======================================
-// PLANTED AREAS
-// ======================================
-
-const planterMaterial = material(0x555d50);
-const soilMaterial = material(0x4a3829);
-
-function createPlanter(x, z) {
-    const planter = new THREE.Mesh(
-        new THREE.BoxGeometry(3.2, 0.42, 2.1),
-        planterMaterial
-    );
-
-    planter.position.set(x, 0.21, z);
-    planter.castShadow = true;
-    scene.add(planter);
-
-    const soil = new THREE.Mesh(
-        new THREE.BoxGeometry(2.95, 0.12, 1.85),
-        soilMaterial
-    );
-
-    soil.position.set(x, 0.47, z);
-    scene.add(soil);
-
-    createTree(x, z);
-}
-
-createPlanter(-20, -20);
-createPlanter(20, 20);
-createPlanter(-20, 20);
-createPlanter(20, -20);
-
-// ======================================
+// ==========================================
 // PLAYER CHARACTER
-// ======================================
+// ==========================================
 
 const player = new THREE.Group();
 scene.add(player);
@@ -552,115 +603,90 @@ player.position.set(0, 0, 5);
 
 const PLAYER_MODEL_URL = './Athletic_man%203.glb';
 
-const gltfLoader = new GLTFLoader();
+const loader = new GLTFLoader();
 
 let playerMixer = null;
-let activePlayerAction = null;
-let playerActions = {};
-let playerModelLoaded = false;
+let activeAction = null;
+const actions = {};
 
-function findAnimation(names, pattern) {
-    return names.find(name => pattern.test(name));
-}
-
-function playPlayerAnimation(kind) {
+function playAnimation(type) {
     if (!playerMixer) return;
 
-    const names = Object.keys(playerActions);
-    let wantedName;
+    const names = Object.keys(actions);
+    let name;
 
-    if (kind === 'run') {
-        wantedName = findAnimation(names, /\brun\b/i);
-    } else if (kind === 'walk') {
-        wantedName = findAnimation(names, /\bwalk\b/i);
+    if (type === 'run') {
+        name = names.find(n => /\brun\b/i.test(n));
+    } else if (type === 'walk') {
+        name = names.find(n => /\bwalk\b/i.test(n));
     } else {
-        wantedName = findAnimation(names, /\bidle\b|stand/i);
+        name = names.find(n => /\bidle\b|stand/i.test(n));
     }
 
-    if (!wantedName) {
-        wantedName = findAnimation(names, /\bidle\b|stand/i);
+    if (!name) {
+        name = names.find(n => /\bidle\b|stand/i.test(n));
     }
 
-    if (!wantedName) return;
+    if (!name) return;
 
-    const nextAction = playerActions[wantedName];
+    const next = actions[name];
+    if (activeAction === next) return;
 
-    if (activePlayerAction === nextAction) return;
+    next.reset().fadeIn(0.18).play();
 
-    nextAction.reset().fadeIn(0.18).play();
-
-    if (activePlayerAction) {
-        activePlayerAction.fadeOut(0.18);
-    }
-
-    activePlayerAction = nextAction;
+    if (activeAction) activeAction.fadeOut(0.18);
+    activeAction = next;
 }
 
-gltfLoader.load(
+loader.load(
     PLAYER_MODEL_URL,
-    (gltf) => {
+    gltf => {
         const model = gltf.scene;
 
-        model.traverse((object) => {
+        model.traverse(object => {
             if (object.isMesh) {
                 object.castShadow = true;
                 object.receiveShadow = true;
-
-                if (object.material) {
-                    object.material.side = THREE.FrontSide;
-                }
             }
         });
 
-        const initialBox = new THREE.Box3().setFromObject(model);
-        const initialSize = initialBox.getSize(new THREE.Vector3());
+        const bounds = new THREE.Box3().setFromObject(model);
+        const size = bounds.getSize(new THREE.Vector3());
 
-        if (initialSize.y > 0) {
-            const targetHeight = 1.8;
-            model.scale.setScalar(targetHeight / initialSize.y);
+        if (size.y > 0) {
+            model.scale.setScalar(1.8 / size.y);
         }
 
-        const scaledBox = new THREE.Box3().setFromObject(model);
-        model.position.y -= scaledBox.min.y;
+        const scaledBounds = new THREE.Box3().setFromObject(model);
+        model.position.y -= scaledBounds.min.y;
 
         player.add(model);
 
-        if (gltf.animations && gltf.animations.length) {
+        if (gltf.animations.length) {
             playerMixer = new THREE.AnimationMixer(model);
 
-            gltf.animations.forEach((clip) => {
-                playerActions[clip.name] = playerMixer.clipAction(clip);
+            gltf.animations.forEach(clip => {
+                actions[clip.name] = playerMixer.clipAction(clip);
             });
 
-            playPlayerAnimation('idle');
+            playAnimation('idle');
         }
 
-        playerModelLoaded = true;
-
-        console.info(
-            'LIFE CITY player model loaded:',
-            gltf.animations.length,
-            'animation clips'
-        );
+        console.log('LIFE CITY character loaded.');
     },
     undefined,
-    (error) => {
-        console.error(
-            'Could not load Athletic_man 3.glb. Check the filename and repository location.',
-            error
-        );
-    }
+    error => console.error('Character model failed to load:', error)
 );
 
-// ======================================
+// ==========================================
 // MOBILE CONTROLS
-// ======================================
+// ==========================================
 
 const joystick = document.querySelector('#joystick');
 const jumpButton = document.querySelector('#jump');
 
 if (!joystick || !jumpButton) {
-    throw new Error('Mobile control elements are missing.');
+    throw new Error('Mobile controls not found.');
 }
 
 let stick = document.querySelector('#stick');
@@ -695,11 +721,11 @@ let joyPointer = null;
 function updateJoystick(event) {
     const rect = joystick.getBoundingClientRect();
 
-    const centerX = rect.left + rect.width / 2;
-    const centerY = rect.top + rect.height / 2;
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
 
-    let dx = event.clientX - centerX;
-    let dy = event.clientY - centerY;
+    let dx = event.clientX - cx;
+    let dy = event.clientY - cy;
 
     const max = rect.width * 0.32;
     const length = Math.hypot(dx, dy);
@@ -737,9 +763,9 @@ function releaseJoystick() {
 joystick.addEventListener('pointerup', releaseJoystick);
 joystick.addEventListener('pointercancel', releaseJoystick);
 
-// ======================================
+// ==========================================
 // JUMP
-// ======================================
+// ==========================================
 
 let verticalVelocity = 0;
 let jumping = false;
@@ -753,9 +779,9 @@ jumpButton.addEventListener('pointerdown', event => {
     }
 });
 
-// ======================================
-// CAMERA
-// ======================================
+// ==========================================
+// CAMERA CONTROL
+// ==========================================
 
 let yaw = 0;
 let lookPointer = null;
@@ -765,7 +791,6 @@ renderer.domElement.addEventListener('pointerdown', event => {
     if (event.clientX > innerWidth * 0.35) {
         lookPointer = event.pointerId;
         lastX = event.clientX;
-
         renderer.domElement.setPointerCapture(event.pointerId);
     }
 });
@@ -785,9 +810,9 @@ renderer.domElement.addEventListener('pointercancel', () => {
     lookPointer = null;
 });
 
-// ======================================
-// ANIMATION
-// ======================================
+// ==========================================
+// GAME LOOP
+// ==========================================
 
 const clock = new THREE.Clock();
 
@@ -799,53 +824,31 @@ function animate() {
     requestAnimationFrame(animate);
 
     const dt = Math.min(clock.getDelta(), 0.035);
-
-    const moving = Math.hypot(moveX, moveY) > 0.08;
+    const strength = Math.hypot(moveX, moveY);
+    const moving = strength > 0.08;
 
     if (moving) {
-        forward.set(
-            -Math.sin(yaw),
-            0,
-            -Math.cos(yaw)
-        );
+        forward.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+        right.set(Math.cos(yaw), 0, -Math.sin(yaw));
 
-        right.set(
-            Math.cos(yaw),
-            0,
-            -Math.sin(yaw)
-        );
-
-        direction
-            .copy(forward)
+        direction.copy(forward)
             .multiplyScalar(-moveY)
             .addScaledVector(right, moveX)
             .normalize();
 
-        player.position.addScaledVector(
-            direction,
-            dt * 4.2
-        );
+        player.position.addScaledVector(direction, dt * 4.2);
 
         player.rotation.y = Math.atan2(
             direction.x,
             direction.z
         );
 
-        const movementStrength = Math.min(
-            1,
-            Math.hypot(moveX, moveY)
-        );
-
-        playPlayerAnimation(
-            movementStrength > 0.72 ? 'run' : 'walk'
-        );
+        playAnimation(strength > 0.72 ? 'run' : 'walk');
     } else {
-        playPlayerAnimation('idle');
+        playAnimation('idle');
     }
 
-    if (playerMixer) {
-        playerMixer.update(dt);
-    }
+    if (playerMixer) playerMixer.update(dt);
 
     // Jump physics
     if (jumping || player.position.y > 0) {
@@ -859,10 +862,10 @@ function animate() {
         }
     }
 
-    // Wider third-person camera
+    // Third-person camera
     const target = new THREE.Vector3(
         player.position.x,
-        player.position.y + 1.0,
+        player.position.y + 1,
         player.position.z
     );
 
@@ -878,15 +881,14 @@ function animate() {
     );
 
     camera.lookAt(target);
-
     renderer.render(scene, camera);
 }
 
 animate();
 
-// ======================================
-// SCREEN RESIZE
-// ======================================
+// ==========================================
+// RESIZE
+// ==========================================
 
 window.addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight;
