@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createHouseInterior } from './houses.js';
+import { createHouseInteractionSystem } from './interactions.js';
 
 // ==========================================
 // LIFE CITY 2027 - EXPANDED CITY
@@ -143,7 +145,7 @@ const buildingColors = [
 function createBuilding(x, z, w, d, h, index = 0) {
     const group = new THREE.Group();
 
-    box(
+    const body = box(
         w, h, d,
         mat(buildingColors[index % buildingColors.length]),
         0, h / 2, 0,
@@ -593,6 +595,7 @@ function createRoadSign(x, z, color = 0x245b45) {
 createRoadSign(-15.8, 7.5);
 createRoadSign(15.8, -7.5, 0x31577a);
 
+
 // ==========================================
 // RESIDENTIAL NEIGHBOURHOODS
 // ==========================================
@@ -795,6 +798,8 @@ createNeighbourhoodPark();
 const player = new THREE.Group();
 scene.add(player);
 player.position.set(0, 0, 5);
+const houseInterior = createHouseInterior(scene);
+const houseInteractions = createHouseInteractionSystem(scene, player, houseInterior);
 
 const PLAYER_MODEL_URL = './Athletic_man%203.glb';
 
@@ -1019,6 +1024,7 @@ function animate() {
     requestAnimationFrame(animate);
 
     const dt = Math.min(clock.getDelta(), 0.035);
+    houseInteractions.update();
     const strength = Math.hypot(moveX, moveY);
     const moving = strength > 0.08;
 
