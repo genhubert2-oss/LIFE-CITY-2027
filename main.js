@@ -17,7 +17,7 @@ scene.background = new THREE.Color(0x9aafc0);
 scene.fog = new THREE.Fog(0x9aafc0, 85, 260);
 
 const camera = new THREE.PerspectiveCamera(
-    68,
+    65,
     innerWidth / innerHeight,
     0.1,
     500
@@ -121,38 +121,56 @@ addGround();
 // ROADS
 // ======================================
 
-function addRoad(w, d, x, z) {
+function addRoad(w, d, x, z, surface = asphalt, y = 0.02) {
     const road = new THREE.Mesh(
         new THREE.PlaneGeometry(w, d),
-        asphalt
+        surface
     );
 
     road.rotation.x = -Math.PI / 2;
-    road.position.set(x, 0.02, z);
+    road.position.set(x, y, z);
     road.receiveShadow = true;
-
     scene.add(road);
+    return road;
 }
 
+// Main asphalt streets
 addRoad(180, 20, 0, 0);
 addRoad(20, 180, 0, 0);
 
-// Pavements
+// Concrete sidewalks on both sides of each street
 for (const side of [-1, 1]) {
-    addRoad(180, 5, 0, side * 12.5);
-    addRoad(5, 180, side * 12.5, 0);
+    addRoad(180, 5, 0, side * 12.5, pavement, 0.035);
+    addRoad(5, 180, side * 12.5, 0, pavement, 0.035);
+
+    // Raised curb edges
+    addBox(180, 0.16, 0.22, concrete, 0, 0.10, side * 10.05);
+    addBox(0.22, 0.16, 180, concrete, side * 10.05, 0.10, 0);
 }
 
-// Road markings
-for (let i = -82; i <= 82; i += 10) {
-    addBox(3.5, 0.025, 0.18, white, i, 0.065, 0);
-    addBox(0.18, 0.025, 3.5, white, 0, 0.065, i);
+// Dashed centre lane markings
+for (let i = -82; i <= 82; i += 12) {
+    addBox(5.5, 0.025, 0.16, white, i, 0.065, 0);
+    addBox(0.16, 0.025, 5.5, white, 0, 0.065, i);
 }
 
-// Crosswalks
+// Outer road edge lines
+for (const side of [-1, 1]) {
+    addBox(180, 0.025, 0.12, white, 0, 0.065, side * 8.9);
+    addBox(0.12, 0.025, 180, white, side * 8.9, 0.065, 0);
+}
+
+// Crosswalks at the central junction
 for (let i = -8; i <= 8; i += 2) {
     addBox(1.1, 0.035, 7, white, i, 0.07, 11);
     addBox(7, 0.035, 1.1, white, 11, 0.07, i);
+}
+
+// Small pavement expansion pads at the junction corners
+for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+        addBox(5, 0.10, 5, pavement, sx * 13, 0.07, sz * 13);
+    }
 }
 
 // ======================================
@@ -246,6 +264,49 @@ function createBuilding(x, z, width, depth, height, index) {
     entrance.position.set(0, 1.35, depth / 2 + 0.08);
     building.add(entrance);
 
+    // Architectural details
+    const trimMaterial = material(0x424b53, 0.65, 0.15);
+
+    const roofTrim = new THREE.Mesh(
+        new THREE.BoxGeometry(width + 0.45, 0.28, depth + 0.45),
+        trimMaterial
+    );
+
+    roofTrim.position.y = height + 0.12;
+    building.add(roofTrim);
+
+    const baseTrim = new THREE.Mesh(
+        new THREE.BoxGeometry(width + 0.12, 0.35, depth + 0.12),
+        material(0x555d63)
+    );
+
+    baseTrim.position.y = 0.18;
+    building.add(baseTrim);
+
+    const canopy = new THREE.Mesh(
+        new THREE.BoxGeometry(3.2, 0.18, 1.15),
+        material(0x343f49, 0.55, 0.12)
+    );
+
+    canopy.position.set(0, 2.85, depth / 2 + 0.48);
+    building.add(canopy);
+
+    // Vertical facade details
+    for (const side of [-1, 1]) {
+        const fin = new THREE.Mesh(
+            new THREE.BoxGeometry(0.16, Math.max(3, height - 1), 0.22),
+            trimMaterial
+        );
+
+        fin.position.set(
+            side * (width / 2 - 0.35),
+            height / 2,
+            depth / 2 + 0.12
+        );
+
+        building.add(fin);
+    }
+
     building.position.set(x, 0, z);
     scene.add(building);
 }
@@ -338,6 +399,185 @@ for (let i = -55; i <= 55; i += 18) {
 }
 
 // ======================================
+// CITY STREET FURNITURE
+// ======================================
+
+const benchWood = material(0x70513a);
+const benchMetal = material(0x343b40, 0.55, 0.35);
+
+function createBench(x, z, rotation = 0) {
+    const bench = new THREE.Group();
+
+    const seat = new THREE.Mesh(
+        new THREE.BoxGeometry(1.8, 0.12, 0.55),
+        benchWood
+    );
+
+    seat.position.y = 0.62;
+    bench.add(seat);
+
+    const back = new THREE.Mesh(
+        new THREE.BoxGeometry(1.8, 0.62, 0.12),
+        benchWood
+    );
+
+    back.position.set(0, 0.98, -0.22);
+    bench.add(back);
+
+    for (const side of [-1, 1]) {
+        const leg = new THREE.Mesh(
+            new THREE.BoxGeometry(0.12, 0.62, 0.42),
+            benchMetal
+        );
+
+        leg.position.set(side * 0.68, 0.31, 0);
+        bench.add(leg);
+    }
+
+    bench.position.set(x, 0, z);
+    bench.rotation.y = rotation;
+
+    scene.add(bench);
+}
+
+createBench(-14.1, -22, Math.PI / 2);
+createBench(14.1, 22, -Math.PI / 2);
+createBench(-22, 14.1, 0);
+createBench(22, -14.1, Math.PI);
+
+// Waste bins
+const binMaterial = material(0x344b50, 0.55, 0.25);
+
+function createBin(x, z) {
+    const bin = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.28, 0.24, 0.85, 12),
+        binMaterial
+    );
+
+    bin.position.set(x, 0.43, z);
+    bin.castShadow = true;
+    scene.add(bin);
+
+    const lid = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.3, 0.3, 0.08, 12),
+        concrete
+    );
+
+    lid.position.set(x, 0.9, z);
+    scene.add(lid);
+}
+
+createBin(-14.2, -30);
+createBin(14.2, 30);
+createBin(-30, 14.2);
+createBin(30, -14.2);
+
+// ======================================
+// TRAFFIC SIGNALS
+// ======================================
+
+const signalPoleMaterial = material(0x34383c, 0.5, 0.35);
+const signalHousingMaterial = material(0x202326, 0.5, 0.2);
+
+function createTrafficSignal(x, z, rotation = 0) {
+    const signal = new THREE.Group();
+
+    const pole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.09, 0.11, 4.6, 10),
+        signalPoleMaterial
+    );
+
+    pole.position.y = 2.3;
+    signal.add(pole);
+
+    const head = new THREE.Mesh(
+        new THREE.BoxGeometry(0.42, 1.15, 0.38),
+        signalHousingMaterial
+    );
+
+    head.position.set(0, 4.45, 0);
+    signal.add(head);
+
+    const lampColors = [0xc8322b, 0xd8a62c, 0x329653];
+
+    lampColors.forEach((color, index) => {
+        const lamp = new THREE.Mesh(
+            new THREE.CircleGeometry(0.12, 16),
+            new THREE.MeshBasicMaterial({ color })
+        );
+
+        lamp.position.set(0, 4.78 - index * 0.32, 0.196);
+        signal.add(lamp);
+    });
+
+    signal.position.set(x, 0, z);
+    signal.rotation.y = rotation;
+
+    scene.add(signal);
+}
+
+createTrafficSignal(-10.8, -10.8, 0);
+createTrafficSignal(10.8, 10.8, Math.PI);
+
+// ======================================
+// ROADSIDE SIGNS
+// ======================================
+
+function createRoadSign(x, z, labelColor = 0x245b45) {
+    const post = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.07, 0.09, 2.5, 8),
+        signalPoleMaterial
+    );
+
+    post.position.set(x, 1.25, z);
+    scene.add(post);
+
+    const board = new THREE.Mesh(
+        new THREE.BoxGeometry(1.5, 0.72, 0.12),
+        material(labelColor, 0.7, 0.05)
+    );
+
+    board.position.set(x, 2.25, z);
+    scene.add(board);
+}
+
+createRoadSign(-15.8, 7.5);
+createRoadSign(15.8, -7.5, 0x31577a);
+
+// ======================================
+// PLANTED AREAS
+// ======================================
+
+const planterMaterial = material(0x555d50);
+const soilMaterial = material(0x4a3829);
+
+function createPlanter(x, z) {
+    const planter = new THREE.Mesh(
+        new THREE.BoxGeometry(3.2, 0.42, 2.1),
+        planterMaterial
+    );
+
+    planter.position.set(x, 0.21, z);
+    planter.castShadow = true;
+    scene.add(planter);
+
+    const soil = new THREE.Mesh(
+        new THREE.BoxGeometry(2.95, 0.12, 1.85),
+        soilMaterial
+    );
+
+    soil.position.set(x, 0.47, z);
+    scene.add(soil);
+
+    createTree(x, z);
+}
+
+createPlanter(-20, -20);
+createPlanter(20, 20);
+createPlanter(-20, 20);
+createPlanter(20, -20);
+
+// ======================================
 // PLAYER CHARACTER
 // ======================================
 
@@ -345,7 +585,6 @@ const player = new THREE.Group();
 scene.add(player);
 player.position.set(0, 0, 5);
 
-// Upload Athletic_man 3.glb to the repository root.
 const PLAYER_MODEL_URL = './Athletic_man%203.glb';
 
 const gltfLoader = new GLTFLoader();
@@ -658,27 +897,21 @@ function animate() {
         }
     }
 
-    // Camera follows player — pulled farther back so the full character
-    // remains visible on phone screens.
+    // Camera follows player
     const target = new THREE.Vector3(
         player.position.x,
-        player.position.y + 1.35,
+        player.position.y + 1.55,
         player.position.z
     );
 
-    const cameraDistance = 9.5;
-    const cameraHeight = 4.8;
-
     const offset = new THREE.Vector3(
-        Math.sin(yaw) * cameraDistance,
-        cameraHeight,
-        Math.cos(yaw) * cameraDistance
+        Math.sin(yaw) * 7,
+        4.2,
+        Math.cos(yaw) * 7
     );
 
-    const desiredCameraPosition = target.clone().add(offset);
-
     camera.position.lerp(
-        desiredCameraPosition,
+        target.clone().add(offset),
         1 - Math.pow(0.001, dt)
     );
 
