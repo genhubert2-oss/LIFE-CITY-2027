@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // ======================================
 // LIFE CITY 2027
@@ -342,127 +343,110 @@ for (let i = -55; i <= 55; i += 18) {
 
 const player = new THREE.Group();
 scene.add(player);
-
-const skin = material(0xb98260);
-const shirt = material(0x263341);
-const trousers = material(0x25282d);
-const shoes = material(0x171717);
-const hair = material(0x171717);
-
-function makeSphere(parent, radius, mat, x, y, z) {
-    const mesh = new THREE.Mesh(
-        new THREE.SphereGeometry(radius, 20, 16),
-        mat
-    );
-
-    mesh.position.set(x, y, z);
-    mesh.castShadow = true;
-
-    parent.add(mesh);
-
-    return mesh;
-}
-
-function makeLimb(parent, top, bottom, length, mat, x, y, z) {
-    const mesh = new THREE.Mesh(
-        new THREE.CylinderGeometry(top, bottom, length, 12),
-        mat
-    );
-
-    mesh.position.set(x, y, z);
-    mesh.castShadow = true;
-
-    parent.add(mesh);
-
-    return mesh;
-}
-
-// Torso
-const torso = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.38, 0.65, 6, 12),
-    shirt
-);
-
-torso.position.y = 1.55;
-torso.castShadow = true;
-
-player.add(torso);
-
-// Neck
-makeLimb(player, 0.12, 0.12, 0.25, skin, 0, 2.05, 0);
-
-// Head
-makeSphere(player, 0.29, skin, 0, 2.36, 0);
-
-// Hair
-makeSphere(player, 0.292, hair, 0, 2.49, 0);
-
-// Arms
-const arms = [];
-
-for (const side of [-1, 1]) {
-    const arm = new THREE.Group();
-
-    arm.position.set(side * 0.43, 1.82, 0);
-    player.add(arm);
-
-    makeLimb(
-        arm,
-        0.13,
-        0.11,
-        0.68,
-        shirt,
-        0,
-        -0.35,
-        0
-    );
-
-    makeSphere(
-        arm,
-        0.115,
-        skin,
-        0,
-        -0.72,
-        0
-    );
-
-    arms.push(arm);
-}
-
-// Legs
-const legs = [];
-
-for (const side of [-1, 1]) {
-    const leg = new THREE.Group();
-
-    leg.position.set(side * 0.2, 0.95, 0);
-    player.add(leg);
-
-    makeLimb(
-        leg,
-        0.15,
-        0.13,
-        0.82,
-        trousers,
-        0,
-        -0.38,
-        0
-    );
-
-    const foot = new THREE.Mesh(
-        new THREE.BoxGeometry(0.27, 0.15, 0.43),
-        shoes
-    );
-
-    foot.position.set(0, -0.83, 0.1);
-    foot.castShadow = true;
-
-    leg.add(foot);
-
-    legs.push(leg);
-}
-
 player.position.set(0, 0, 5);
+
+// Upload Athletic_man 3.glb to the repository root.
+const PLAYER_MODEL_URL = './Athletic_man%203.glb';
+
+const gltfLoader = new GLTFLoader();
+
+let playerMixer = null;
+let activePlayerAction = null;
+let playerActions = {};
+let playerModelLoaded = false;
+
+function findAnimation(names, pattern) {
+    return names.find(name => pattern.test(name));
+}
+
+function playPlayerAnimation(kind) {
+    if (!playerMixer) return;
+
+    const names = Object.keys(playerActions);
+    let wantedName;
+
+    if (kind === 'run') {
+        wantedName = findAnimation(names, /\brun\b/i);
+    } else if (kind === 'walk') {
+        wantedName = findAnimation(names, /\bwalk\b/i);
+    } else {
+        wantedName = findAnimation(names, /\bidle\b|stand/i);
+    }
+
+    if (!wantedName) {
+        wantedName = findAnimation(names, /\bidle\b|stand/i);
+    }
+
+    if (!wantedName) return;
+
+    const nextAction = playerActions[wantedName];
+
+    if (activePlayerAction === nextAction) return;
+
+    nextAction.reset().fadeIn(0.18).play();
+
+    if (activePlayerAction) {
+        activePlayerAction.fadeOut(0.18);
+    }
+
+    activePlayerAction = nextAction;
+}
+
+gltfLoader.load(
+    PLAYER_MODEL_URL,
+    (gltf) => {
+        const model = gltf.scene;
+
+        model.traverse((object) => {
+            if (object.isMesh) {
+                object.castShadow = true;
+                object.receiveShadow = true;
+
+                if (object.material) {
+                    object.material.side = THREE.FrontSide;
+                }
+            }
+        });
+
+        const initialBox = new THREE.Box3().setFromObject(model);
+        const initialSize = initialBox.getSize(new THREE.Vector3());
+
+        if (initialSize.y > 0) {
+            const targetHeight = 1.8;
+            model.scale.setScalar(targetHeight / initialSize.y);
+        }
+
+        const scaledBox = new THREE.Box3().setFromObject(model);
+        model.position.y -= scaledBox.min.y;
+
+        player.add(model);
+
+        if (gltf.animations && gltf.animations.length) {
+            playerMixer = new THREE.AnimationMixer(model);
+
+            gltf.animations.forEach((clip) => {
+                playerActions[clip.name] = playerMixer.clipAction(clip);
+            });
+
+            playPlayerAnimation('idle');
+        }
+
+        playerModelLoaded = true;
+
+        console.info(
+            'LIFE CITY player model loaded:',
+            gltf.animations.length,
+            'animation clips'
+        );
+    },
+    undefined,
+    (error) => {
+        console.error(
+            'Could not load Athletic_man 3.glb. Check the filename and repository location.',
+            error
+        );
+    }
+);
 
 // ======================================
 // MOBILE CONTROLS
@@ -475,7 +459,6 @@ if (!joystick || !jumpButton) {
     throw new Error('Mobile control elements are missing.');
 }
 
-// Create joystick inner control if absent
 let stick = document.querySelector('#stick');
 
 if (!stick) {
@@ -647,21 +630,20 @@ function animate() {
             direction.z
         );
 
-        const step = Math.sin(clock.elapsedTime * 10) * 0.35;
+        const movementStrength = Math.min(
+            1,
+            Math.hypot(moveX, moveY)
+        );
 
-        legs[0].rotation.x = step;
-        legs[1].rotation.x = -step;
-
-        arms[0].rotation.x = -step * 0.7;
-        arms[1].rotation.x = step * 0.7;
+        playPlayerAnimation(
+            movementStrength > 0.72 ? 'run' : 'walk'
+        );
     } else {
-        legs.forEach(leg => {
-            leg.rotation.x *= 0.8;
-        });
+        playPlayerAnimation('idle');
+    }
 
-        arms.forEach(arm => {
-            arm.rotation.x *= 0.8;
-        });
+    if (playerMixer) {
+        playerMixer.update(dt);
     }
 
     // Jump physics
