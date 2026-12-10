@@ -13,8 +13,8 @@ const root = document.querySelector('#game-root');
 if (!root) throw new Error('Game root not found.');
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9aafc0);
-scene.fog = new THREE.Fog(0x9aafc0, 120, 420);
+scene.background = new THREE.Color(0x9eafbb);
+scene.fog = new THREE.Fog(0x9eafbb, 150, 480);
 
 const camera = new THREE.PerspectiveCamera(
     70, innerWidth / innerHeight, 0.1, 600
@@ -25,13 +25,14 @@ const renderer = new THREE.WebGLRenderer({
     powerPreference: 'high-performance'
 });
 
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.35));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.12;
+renderer.useLegacyLights = false;
 renderer.physicallyCorrectLights = true;
 renderer.domElement.style.touchAction = 'none';
 
@@ -41,12 +42,15 @@ root.appendChild(renderer.domElement);
 // LIGHTING
 // ==========================================
 
-scene.add(new THREE.HemisphereLight(0xdceaff, 0x4c493f, 1.45));
+scene.add(new THREE.HemisphereLight(0xdceaff, 0x51483b, 1.65));
+scene.add(new THREE.AmbientLight(0xffffff, 0.22));
 
 const sun = new THREE.DirectionalLight(0xffedcf, 2.4);
 sun.position.set(-60, 100, 50);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1536, 1536);
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.bias = -0.00018;
+sun.shadow.normalBias = 0.025;
 sun.shadow.camera.left = -180;
 sun.shadow.camera.right = 180;
 sun.shadow.camera.top = 180;
@@ -150,7 +154,7 @@ function createBuilding(x, z, w, d, h, index = 0) {
 
     const body = box(
         w, h, d,
-        new THREE.MeshStandardMaterial({ map: realistic.facade.map, color: buildingColors[index % buildingColors.length], roughness: 0.9 }),
+        new THREE.MeshStandardMaterial({ map: realistic.facade.map, bumpMap: realistic.facade.bumpMap, bumpScale: 0.025, color: buildingColors[index % buildingColors.length], roughness: 0.9 }),
         0, h / 2, 0,
         group
     );
@@ -257,14 +261,23 @@ function createTree(x, z, scale = 1) {
     trunk.castShadow = true;
     group.add(trunk);
 
-    const leaves = new THREE.Mesh(
-        new THREE.SphereGeometry(1.15, 12, 10),
-        leafMaterial
-    );
-
-    leaves.position.y = 3;
-    leaves.castShadow = true;
-    group.add(leaves);
+    const crownMaterial = new THREE.MeshStandardMaterial({
+        color: 0x365b3b, roughness: 0.96, flatShading: true
+    });
+    const crownParts = [
+        [0, 3.0, 0, 1.12], [-0.58, 2.85, 0.12, 0.72],
+        [0.55, 2.9, -0.12, 0.78], [0.08, 3.55, 0.08, 0.76],
+        [-0.22, 2.55, -0.48, 0.62]
+    ];
+    for (const [cx, cy, cz, radius] of crownParts) {
+        const leaves = new THREE.Mesh(
+            new THREE.IcosahedronGeometry(radius, 1), crownMaterial
+        );
+        leaves.position.set(cx, cy, cz);
+        leaves.castShadow = true;
+        leaves.receiveShadow = true;
+        group.add(leaves);
+    }
 
     group.scale.setScalar(scale);
     group.position.set(x, 0, z);
